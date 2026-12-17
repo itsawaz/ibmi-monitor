@@ -4,3 +4,5 @@ dist/
 __pycache__/
 .env
 backend/.session_secret
+.vercel
+.env*

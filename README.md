@@ -8,7 +8,10 @@ Read-only web app for IBM i (AS/400).
   - Subsystems (jobs and storage pools), job queues, output queues (spooled files), **job schedule entries (WRKJOBSCDE)**, events (history log and QSYSOPR), and system (memory pools, disk units, system values).
 - **Impact analysis** (Hawkeye-style): file, field, object and program where-used.
 
-Backend: Python, FastAPI, pyodbc. Frontend: React, TypeScript, Vite.
+**Live demo (sample data, no account needed): https://ibmi-monitor.vercel.app**
+Sign in there with your own PUB400 profile to see real data, or use "Explore with sample data".
+
+Backend: Python, FastAPI, Mapepire. Frontend: React, TypeScript, Vite.
 
 ## Run it with sample data (no IBM i)
 
@@ -80,6 +83,15 @@ Limits:
 - Results are cached. A result that just expired is still shown at once while a fresh copy loads in the background (`STALE_SECONDS`).
 - While someone uses the app, a background task keeps the common screens warm every `WARM_INTERVAL_SECONDS`. It stops after 5 minutes without requests, so an idle app does not poll the IBM i.
 - The browser keeps what it has loaded, fetches the other tabs shortly after start-up, and prefetches a job when you hover over it.
+
+## Deploy your own copy on Vercel
+
+1. Fork this repo, then import it at vercel.com/new. `vercel.json` already routes `/api/*` to the serverless backend and serves the React app.
+2. Set these environment variables: `APP_SECRET` (a long random string), `WARM_ENABLED=false`, and `GEMINI_ALLOW_SERVER_KEY=false`.
+   Leave `GEMINI_API_KEY` empty on a public site, otherwise anyone could use your Gemini quota. Visitors paste their own key.
+3. Every push to `main` deploys to production, and every pull request gets a preview.
+
+People type their IBM i password into whatever site hosts this app, so only share a deployment you control with people you trust.
 
 ## Authority for the drill-down views
 
