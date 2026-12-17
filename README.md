@@ -22,20 +22,32 @@ cd ../frontend
 npm install && npm run dev      # http://localhost:5173
 ```
 
+## Sign in
+
+The first screen asks for your own IBM i user name and password (and, optionally, a free Gemini API key). Nothing about
+any user lives in `.env`. Credentials are checked against the IBM i before a session starts, then kept only in an
+encrypted, http-only cookie (`APP_SECRET`), and each user gets their own connections and cache. "Explore with sample data"
+needs no account. The server only signs in to hosts listed in `ALLOWED_HOSTS` (default `pub400.com`).
+
+## AI analysis (Gemini, optional)
+
+With a key, an **AI briefing** appears on the overview, and an **AI analysis** panel on every job, file, field, object and
+program view. It sends a capped summary of the data on screen to Google Gemini and streams back a ranked analysis with
+evidence and read-only next steps. It tries the free models in `GEMINI_MODELS` in order and falls back when one is out of quota.
+It cannot query or change anything. On the free tier Google may use prompts to improve its products, so avoid it for confidential data.
+
 ## Connect to a real IBM i
 
 1. Follow `ibmi/setup.md` (read-only profile, DSPPGMREF collection job, connection method).
-2. In `backend/.env` set `MOCK_MODE=false`, `DB_BACKEND`, `IBMI_HOST`, `IBMI_USER`, `IBMI_PASSWORD`, `PGMREF_TABLE`.
+2. Start the app and sign in with your own profile. Set `ALLOWED_HOSTS` if your system is not `pub400.com`.
 
-`DB_BACKEND=mapepire` uses the Mapepire websocket server (no driver install, needs the Mapepire
-server component on the IBM i). `DB_BACKEND=odbc` uses pyodbc with the IBM i Access ODBC driver.
-Both run the same queries through the same read-only guard.
+The app connects through the Mapepire websocket server (no driver install, needs the Mapepire server component on the IBM i).
+All queries go through the read-only guard.
 
 ### Testing on PUB400
 
-PUB400 runs Mapepire on port 8076 with a self-signed certificate. Use `DB_BACKEND=mapepire`,
-`IBMI_HOST=pub400.com`, `MAPEPIRE_IGNORE_UNAUTHORIZED=true`, your own user and password, and
-`PGMREF_TABLE=<yourid>1.PGMREF`. Edit `.env` yourself so the password stays out of chat and git.
+PUB400 runs Mapepire on port 8076 with a self-signed certificate (`MAPEPIRE_IGNORE_UNAUTHORIZED=true`). Sign in with your
+PUB400 profile. The program reference table defaults to `<USER>1.PGMREF`, which you can change under "advanced" on the sign-in screen.
 The dashboard shows the whole shared system, and impact analysis only sees objects your profile can access.
 
 ## How read-only is enforced

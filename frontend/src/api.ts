@@ -24,16 +24,55 @@ const bump = (d: number) => {
 };
 export const useFetching = () => useSyncExternalStore((cb) => (listeners.add(cb), () => listeners.delete(cb)), () => pending > 0);
 
+const cache = new Map<string, { data: unknown; at: number }>();
+const inflight = new Map<string, Promise<unknown>>();
+
+let onUnauthorized: (() => void) | null = null;
+export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn; };
+
+/** Forget everything loaded so far, for example when someone signs out or in as another user. */
+export function clearCache() {
+  cache.clear();
+  inflight.clear();
+}
+
+async function failure(res: Response, url: string): Promise<Error> {
+  if (res.status === 401 && !url.startsWith("/api/session")) onUnauthorized?.();
+  let detail = res.statusText;
+  try {
+    detail = (await res.json()).detail ?? detail;
+  } catch {
+    /* ignore */
+  }
+  return new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+}
+
+export async function post<T>(path: string, body: unknown): Promise<T> {
+  const url = `/api${path}`;
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw await failure(res, url);
+  return res.json();
+}
+
+/** POST and read a plain-text stream (the AI answer), calling `onChunk` as text arrives. Returns the response headers. */
+export async function streamPost(path: string, body: unknown, onChunk: (text: string) => void, signal?: AbortSignal): Promise<Headers> {
+  const url = `/api${path}`;
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!res.ok || !res.body) throw await failure(res, url);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    onChunk(dec.decode(value, { stream: true }));
+  }
+  return res.headers;
+}
+
 async function request<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      detail = (await res.json()).detail ?? detail;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+    throw await failure(res, url);
   }
   return res.json();
 }
@@ -44,8 +83,6 @@ export async function api<T>(path: string, params: Params = {}): Promise<T> {
 
 /* ------------------------------------------------------------------ shared cache (stale while revalidate) */
 
-const cache = new Map<string, { data: unknown; at: number }>();
-const inflight = new Map<string, Promise<unknown>>();
 
 /** One request per URL at a time, and every caller shares the result and the cache. */
 function fetchShared<T>(url: string): Promise<T> {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { usePoll, type Row } from "../api";
 import DataTable from "../components/DataTable";
+import AiPanel from "../components/AiPanel";
 import ImpactGraph, { type GraphGroup } from "../components/ImpactGraph";
 import { AnimatedNumber } from "../components/viz";
 import { Err, Loading, Panel } from "../components/ui";
@@ -67,6 +68,7 @@ export function FileDetailView({ library, name }: { library: string; name: strin
 
   return (
     <>
+      <AiPanel scope={{ type: "file", library: String(data.file.system_table_schema), name: String(data.file.system_table_name) }} title="AI impact assessment" hint="Gemini weighs what depends on this file and what to test before changing it." askLabel="Ask, for example: what breaks if I widen a field?" />
       <Panel title={`Impact map · ${data.file.system_table_schema}/${data.file.system_table_name}`} delay={0} hint={String(data.file.table_text ?? "")}>
         <ImpactGraph center={String(data.file.system_table_name)} sub={String(data.file.system_table_schema)} groups={groups} onPick={pick} />
         <Warnings list={data.warnings} />
@@ -127,6 +129,7 @@ function FieldMode({ q }: { q: { name: string; library: string } }) {
       <Err msg={error} />
       {loading ? <Loading text="Searching" /> : data && (
         <>
+          <AiPanel scope={{ type: "field", name: q.name, library: q.library }} title="AI impact assessment" askLabel="Ask, for example: is it safe to change the length of this field?" />
           <Panel title="Impact map" delay={0} hint={data.note}>
             <ImpactGraph
               center={q.name.toUpperCase()}
@@ -165,6 +168,7 @@ export function ObjectMode({ q, type }: { q: { name: string; library: string }; 
       <Err msg={error} />
       {data && (
         <>
+          <AiPanel scope={{ type: "object", name: q.name, library: q.library, object_type: type }} title="AI impact assessment" askLabel="Ask about changing or retiring this object" />
           <Panel title="Impact map" delay={0}>
             <ImpactGraph
               center={q.name.toUpperCase()}
@@ -196,6 +200,7 @@ export function ProgramMode({ q }: { q: { name: string; library: string } }) {
   return (
     <>
       <Err msg={error} />
+      <AiPanel scope={{ type: "program", name: q.name, library: q.library }} title="AI review of this program" askLabel="Ask about this program's dependencies" />
       <Panel title="Dependency map" delay={0}>
         <ImpactGraph center={q.name.toUpperCase()} sub="program" groups={types.map((t) => ({ key: t, label: t, items: byType(t) }))}
           onPick={(t, label) => { const [lib, nm] = splitLabel(label); openObject(t, lib, nm); }} />

@@ -8,8 +8,8 @@ Sources
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from ..config import Settings, get_settings
-from ..db import Db, QueryError, get_db
+from ..config import Settings
+from ..db import Db, QueryError, get_db, get_session_settings
 
 router = APIRouter(prefix="/api/impact", tags=["impact"])
 
@@ -80,7 +80,7 @@ def programs_referencing(db: Db, s: Settings, pairs: list[tuple[str, str]], warn
 
 
 @router.get("/status")
-def status(db: Db = Depends(get_db), s: Settings = Depends(get_settings)):
+def status(db: Db = Depends(get_db), s: Settings = Depends(get_session_settings)):
     sql = f"SELECT MAX(WHDTTM) AS LAST_REFRESHED, COUNT(*) AS REFERENCE_ROWS FROM {s.pgmref_table}"
     try:
         rows = db.query("pgmref_status", sql, [], ttl=300)
@@ -115,7 +115,7 @@ def file_detail(
     library: str = Query(..., min_length=1, max_length=128, description="System library"),
     name: str = Query(..., min_length=1, max_length=128, description="System file name"),
     db: Db = Depends(get_db),
-    s: Settings = Depends(get_settings),
+    s: Settings = Depends(get_session_settings),
 ):
     lib, nm = library.strip().upper(), name.strip().upper()
     warnings: list[str] = []
@@ -196,7 +196,7 @@ def search_fields(
     library: str = Query("", max_length=128),
     include_programs: bool = False,
     db: Db = Depends(get_db),
-    s: Settings = Depends(get_settings),
+    s: Settings = Depends(get_session_settings),
 ):
     """Which files contain this field, and (optionally) which programs use those files."""
     pat = like(name)
@@ -238,7 +238,7 @@ def object_where_used(
     library: str = Query("", max_length=128),
     type: str = Query("", max_length=10, description="e.g. *FILE, *PGM, *SRVPGM, *DTAARA"),
     db: Db = Depends(get_db),
-    s: Settings = Depends(get_settings),
+    s: Settings = Depends(get_session_settings),
 ):
     warnings: list[str] = []
     programs = programs_referencing(db, s, [(library, name)], warnings, type, limit=s.max_rows)
@@ -258,7 +258,7 @@ def program_references(
     name: str = Query(..., min_length=1, max_length=128),
     library: str = Query("", max_length=128),
     db: Db = Depends(get_db),
-    s: Settings = Depends(get_settings),
+    s: Settings = Depends(get_session_settings),
 ):
     """Forward direction: what does this program use?"""
     where = "RTRIM(WHPNAM) LIKE ? ESCAPE '\\'"

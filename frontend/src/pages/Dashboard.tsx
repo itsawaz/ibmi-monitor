@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { prefetch, useDebounced, usePoll, type Row } from "../api";
 import DataTable from "../components/DataTable";
+import AiPanel from "../components/AiPanel";
 import MessageList from "../components/MessageList";
 import { Err, Loading, Panel } from "../components/ui";
 import { AnimatedNumber, BarSpark, DotColumns, Gauge, RadialBars, Ring, TargetBar } from "../components/viz";
@@ -184,6 +185,7 @@ function Overview() {
 
           <div className="col-right">
             <Findings />
+            <AiPanel scope={{ type: "system" }} title="AI briefing" hint="Gemini reads the findings, job states, queues and schedule above and writes a ranked operations briefing." askLabel="Ask about the system, for example: why are batch jobs slow?" />
 
             <Panel title="System snapshot" delay={1} right={<span className="muted small">{updated ? `updated ${updated.toLocaleTimeString()}` : ""}</span>}>
               <div className="snap">

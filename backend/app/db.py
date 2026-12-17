@@ -13,11 +13,12 @@ import threading
 import time
 from datetime import date, datetime, time as dtime
 from decimal import Decimal
-from functools import lru_cache
 from typing import Any, Sequence
 import re
 
-from .config import Settings, get_settings
+from fastapi import Request
+
+from .config import Settings
 from . import mock
 
 
@@ -77,6 +78,7 @@ class Db:
         self._cache: dict[tuple, tuple[float, float, list[dict]]] = {}
         self._lock = threading.Lock()
         self._refreshing: set[tuple] = set()
+        self.last_used = time.monotonic()
         self._mp_cond = threading.Condition()
         self._mp_idle: list = []
         self._mp_count = 0
@@ -254,6 +256,31 @@ class Db:
         threading.Thread(target=work, daemon=True, name="db-refresh").start()
 
 
-@lru_cache
-def get_db() -> Db:
-    return Db(get_settings())
+    def close(self) -> None:
+        """Close pooled connections (when a user signs out or has been idle)."""
+        with self._mp_cond:
+            idle, self._mp_idle = self._mp_idle, []
+            self._mp_count -= len(idle)
+        for job in idle:
+            try:
+                job.close()
+            except Exception:
+                pass
+
+
+_provider = None
+
+
+def set_db_provider(fn) -> None:
+    global _provider
+    _provider = fn
+
+
+def get_db(request: Request) -> Db:
+    """The Db of the signed-in user. Raises 401 when nobody is signed in."""
+    return _provider(request)
+
+
+def get_session_settings(request: Request) -> Settings:
+    """Settings for the signed-in user (their program reference table, for example)."""
+    return get_db(request).s

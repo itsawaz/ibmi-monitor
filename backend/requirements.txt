@@ -3,3 +3,4 @@ uvicorn[standard]>=0.29
 pyodbc>=5.1
 pydantic-settings>=2.2
 mapepire-python>=0.3
+cryptography>=42

@@ -5,7 +5,9 @@ import FluidBackground from "./components/FluidBackground";
 import DetailHost from "./details/DetailHost";
 import { AnimatedNumber, Segments } from "./components/viz";
 import { SummaryProvider, healthScore, num, useSummary } from "./summary";
-import { useFetching, usePoll } from "./api";
+import { useFetching } from "./api";
+import { AuthProvider, useAuth } from "./auth";
+import Login from "./pages/Login";
 import { TAB_PREFETCH } from "./pages/Dashboard";
 import { useEffect } from "react";
 
@@ -35,8 +37,21 @@ function KpiStrip() {
   );
 }
 
+function UserChip() {
+  const { session, logout } = useAuth();
+  if (!session?.authenticated) return null;
+  const demo = session.mode === "demo";
+  return (
+    <div className="userchip">
+      <span className={`badge ${demo ? "" : "ro"}`}>{demo ? "Sample data" : "Read only"}</span>
+      {session.ai_enabled && <span className="badge ai">AI on</span>}
+      <span className="who">{demo ? "Demo" : `${session.user}@${session.host}`}</span>
+      <button className="ghost" onClick={() => logout()}>Sign out</button>
+    </div>
+  );
+}
+
 function Shell() {
-  const { data: health } = usePoll<{ ok: boolean; mock_mode: boolean }>("/health", {}, 0);
   const loc = useLocation();
   const fetching = useFetching();
 
@@ -50,21 +65,21 @@ function Shell() {
   return (
     <>
       <div className={`topbar ${fetching ? "on" : ""}`} aria-hidden />
-      <FluidBackground />
       <div className="app">
         <header>
           <div className="brand">
             <h1>IBM i Monitor</h1>
             <div className="brand-sub">
               <span className="live-dot" /> Live system insight
-              {health?.mock_mode && <em className="badge">Sample data</em>}
-              <em className="badge ro">Read only</em>
             </div>
           </div>
           <svg className="hdr-line" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden>
             <path d="M0 58 H610 L664 6 H1000" pathLength={1} />
           </svg>
-          <KpiStrip />
+          <div className="hdr-right">
+            <UserChip />
+            <KpiStrip />
+          </div>
         </header>
         <nav className="mainnav">
           <NavLink to="/dashboard">System dashboard</NavLink>
@@ -83,10 +98,29 @@ function Shell() {
   );
 }
 
+/** Sign-in first. Nothing else loads (or is cached) until someone has signed in. */
+function Gate() {
+  const { session } = useAuth();
+  return (
+    <>
+      <FluidBackground />
+      {session === null ? (
+        <div className="boot"><i /><i /><i /></div>
+      ) : session.authenticated ? (
+        <SummaryProvider key={`${session.mode}:${session.user}:${session.host}`}>
+          <Shell />
+        </SummaryProvider>
+      ) : (
+        <Login />
+      )}
+    </>
+  );
+}
+
 export default function App() {
   return (
-    <SummaryProvider>
-      <Shell />
-    </SummaryProvider>
+    <AuthProvider>
+      <Gate />
+    </AuthProvider>
   );
 }

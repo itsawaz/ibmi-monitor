@@ -1,8 +1,8 @@
 """Operations views: subsystems, queues, schedule (WRKJOBSCDE), events, system, and automatic findings."""
 from fastapi import APIRouter, Depends, Query
 
-from ..config import Settings, get_settings
-from ..db import Db, QueryError, get_db
+from ..config import Settings
+from ..db import Db, QueryError, get_db, get_session_settings
 from .common import first, like, opt, run
 
 router = APIRouter(prefix="/api", tags=["operations"])
@@ -204,7 +204,7 @@ def _f(level: str, category: str, title: str, detail: str = "", target: dict | N
 
 
 @router.get("/findings")
-def findings(db: Db = Depends(get_db), s: Settings = Depends(get_settings)):
+def findings(db: Db = Depends(get_db), s: Settings = Depends(get_session_settings)):
     """Things an operator should look at: waiting jobs, held queues, long batch runs, severe messages."""
     out: list[dict] = []
     w: list[str] = []

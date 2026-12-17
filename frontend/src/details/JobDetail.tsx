@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { usePoll, type Row } from "../api";
+import AiPanel from "../components/AiPanel";
 import DataTable from "../components/DataTable";
 import MessageList from "../components/MessageList";
 import RecordView, { type FieldGroup } from "../components/RecordView";
@@ -19,7 +20,7 @@ const GROUPS: FieldGroup[] = [
   { title: "Locale", keys: ["ccsid", "default_ccsid", "language_id", "date_format", "date_separator", "time_separator", "decimal_format", "sort_sequence*", "timezone*"] },
 ];
 
-const TABS = ["Overview", "Job log", "History log", "Locks", "Open files", "Call stack"];
+const TABS = ["Overview", "AI analysis", "Job log", "History log", "Locks", "Open files", "Call stack"];
 
 function Stat({ label, value, children }: { label: string; value?: number; children?: React.ReactNode }) {
   return (
@@ -166,6 +167,7 @@ export default function JobDetail({ job }: { job: string }) {
           </>
         )}
         {tab === "Overview" && !j && <p className="muted">No attributes available.</p>}
+        {tab === "AI analysis" && <AiPanel scope={{ type: "job", job }} title="AI analysis of this job" hint="Gemini reads the status, job log, locks, call stack and SQL, and suggests why it is stuck or slow." askLabel="Ask about this job, for example: why is it in MSGW?" />}
         {tab === "Job log" && <LogTab job={job} />}
         {tab === "History log" && <HistoryTab job={job} />}
         {tab === "Locks" && (
