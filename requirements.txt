@@ -1,0 +1,5 @@
+# Dependencies of the serverless backend on Vercel (the build for local use is backend/requirements.txt).
+fastapi>=0.110
+pydantic-settings>=2.2
+mapepire-python>=0.3
+cryptography>=42
