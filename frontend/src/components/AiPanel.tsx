@@ -6,7 +6,7 @@ import Markdown from "./Markdown";
 import { Panel } from "./ui";
 
 export interface AiScope {
-  type: "system" | "job" | "file" | "field" | "object" | "program";
+  type: "system" | "job" | "file" | "field" | "object" | "program" | "module";
   job?: string;
   name?: string;
   library?: string;

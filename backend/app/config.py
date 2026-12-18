@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # Several connections, so one slow query (the history log) does not block everything else.
     mapepire_pool_size: int = 4
 
-    pgmref_table: str = "IMPACTLIB.PGMREF"
+    pgmref_table: str = ""
 
     # --- sign-in and sessions
     # Secret that encrypts the session cookie. Set it on any deployment with more than one process (Vercel).
@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     @field_validator("pgmref_table")
     @classmethod
     def _valid_table(cls, v: str) -> str:
-        return validate_table(v)
+        return validate_table(v) if v else ""  # empty means "none chosen yet"
 
 
 @lru_cache

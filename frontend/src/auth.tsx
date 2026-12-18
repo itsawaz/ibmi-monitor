@@ -19,6 +19,7 @@ interface Auth {
   demo: () => Promise<void>;
   logout: () => Promise<void>;
   setGeminiKey: (key: string) => Promise<void>;
+  setPgmref: (table: string) => Promise<void>;
 }
 
 const Ctx = createContext<Auth | null>(null);
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     demo: async () => adopt(await post<SessionInfo>("/session/demo", {})),
     logout: async () => adopt(await post<SessionInfo>("/session/logout", {})),
     setGeminiKey: async (gemini_key) => setSession(await post<SessionInfo>("/session/gemini", { gemini_key })),
+    setPgmref: async (table) => adopt(await post<SessionInfo>("/session/pgmref", { table })),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

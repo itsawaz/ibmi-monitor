@@ -10,7 +10,10 @@ from fastapi import HTTPException
 
 from .config import Settings
 from .db import Db
-from .routers import dashboard, impact, jobs, ops
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+
+from .routers import analysis, dashboard, impact, jobs, ops
 
 MAX_CHARS = 48_000
 
@@ -174,3 +177,68 @@ def program_brief(db: Db, name: str, library: str) -> dict:
 def dump(brief: dict) -> str:
     text = json.dumps(brief, default=str, separators=(",", ":"))
     return text if len(text) <= MAX_CHARS else text[:MAX_CHARS] + '..."truncated"'
+
+
+def _slim_rows(rows: list[dict], n: int = 6, keys: int = 9) -> list[dict]:
+    out = []
+    for r in rows[:n]:
+        out.append({k: _trim(v, 90) for k, v in list(r.items()) if v not in (None, "")}.copy())
+        out[-1] = dict(list(out[-1].items())[:keys])
+    return out
+
+
+def _slim_module(d: dict) -> dict:
+    return {
+        "kpis": {k["label"]: f"{k['value']}{k['unit']}" for k in d["kpis"]},
+        "checks": [{"status": c["status"], "finding": c["title"], "detail": _trim(c["detail"], 260), "suggested_action": _trim(c["recommendation"], 200)} for c in d["checks"]],
+        "tables": {t["title"]: {"rows_total": len(t["rows"]), "top_rows": _slim_rows(t["rows"])} for t in d["tables"] if t["rows"] and t["key"] not in ("status",)},
+        "data_gaps": d["warnings"],
+    }
+
+
+def report_brief(db: Db, library: str = "") -> dict:
+    """Everything the deep analysis knows, in one compact document, for the written report."""
+    s: Settings = db.s
+    fns = {
+        "profile": lambda: analysis.system_profile(db=db),
+        "workload": lambda: analysis.workload(db=db),
+        "storage": lambda: analysis.storage(library=library, db=db),
+        "database": lambda: analysis.database(library=library, db=db),
+        "security": lambda: analysis.security(db=db),
+        "network": lambda: analysis.network(db=db),
+        "reliability": lambda: analysis.reliability(db=db),
+        "messages": lambda: analysis.messages(hours=2, db=db),
+    }
+    notes: list[str] = []
+    mods: dict[str, Any] = {}
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        futs = {k: ex.submit(fn) for k, fn in fns.items()}
+        for k, f in futs.items():
+            try:
+                mods[k] = _slim_module(f.result())
+            except Exception as exc:
+                notes.append(f"{k} could not be analysed: {str(exc)[:140]}")
+    findings = _safe(lambda: ops.findings(db, s), "findings", notes) or {"findings": [], "counts": {}}
+    return {
+        "generated": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "system": s.ibmi_host or "sample data",
+        "signed_in_as": (s.ibmi_user or "demo").upper(),
+        "scope_note": f"Storage and database sections look at libraries like {library or (s.ibmi_user or '').upper() + '*'}. The history log window is 2 hours.",
+        "units": "cpu_ms is milliseconds of CPU; storage is MB unless a unit is shown",
+        "scorecard": {k: analysis.scorecard({"module": k, "title": k, "checks": [{"status": c["status"]} for c in v["checks"]], "warnings": v["data_gaps"]}) for k, v in mods.items()},
+        "automatic_findings": {"counts": findings.get("counts"), "items": [{k: _trim(f.get(k), 200) for k in ("level", "category", "title")} for f in findings["findings"][:25]]},
+        "modules": mods,
+        "notes": notes,
+    }
+
+
+def module_brief(db: Db, name: str, library: str = "") -> dict:
+    fns = {
+        "profile": lambda: analysis.system_profile(db=db), "workload": lambda: analysis.workload(db=db),
+        "storage": lambda: analysis.storage(library=library, db=db), "database": lambda: analysis.database(library=library, db=db),
+        "security": lambda: analysis.security(db=db), "network": lambda: analysis.network(db=db),
+        "reliability": lambda: analysis.reliability(db=db), "messages": lambda: analysis.messages(hours=2, db=db),
+    }
+    if name not in fns:
+        raise HTTPException(status_code=422, detail=f"Unknown area: {name}")
+    return {"area": name, "generated": datetime.now().strftime("%Y-%m-%d %H:%M"), **_slim_module(fns[name]())}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth";
 import { useSearchParams } from "react-router-dom";
 import { usePoll, type Row } from "../api";
 import DataTable from "../components/DataTable";
@@ -20,24 +21,82 @@ const splitLabel = (label: string): [string, string] => {
 };
 const programNames = (rows: Row[]) => uniq(rows.map((r) => `${r.program_library}/${r.program}`));
 
+interface PgmStatus { pgmref_available: boolean; last_refreshed?: string; reference_rows?: number; table: string; reason?: string }
+interface PgmSource { library: string; table_name: string; table: string; yours: boolean; selected: boolean }
+
+const SCAN_COMMAND = "DSPPGMREF PGM(YOURLIB/*ALL) OBJTYPE(*ALL) OUTPUT(*OUTFILE) OUTFILE(YOURLIB/PGMREF) OUTMBR(*FIRST *REPLACE)";
+
+/** Where "which programs use this?" comes from, and how to turn it on. Everything else works without it. */
 function Status() {
-  const { data } = usePoll<{ pgmref_available: boolean; last_refreshed?: string; reference_rows?: number; table: string; detail?: string }>("/impact/status", {}, 0);
+  const { data } = usePoll<PgmStatus>("/impact/status", {}, 0);
+  const { setPgmref } = useAuth();
+  const [changing, setChanging] = useState(false);
+  const [help, setHelp] = useState(false);
+  const found = usePoll<{ rows: PgmSource[] }>("/impact/sources", {}, 0);
+  const [error, setError] = useState<string | null>(null);
   if (!data) return null;
-  return data.pgmref_available ? (
-    <div className="status-line">
-      <span className="live-dot" /> Program references from <b>{data.table}</b> · <AnimatedNumber value={data.reference_rows ?? 0} /> rows · refresh stamp {data.last_refreshed ?? "n/a"}
-    </div>
-  ) : (
-    <div className="error">
-      Program reference table {data.table} is not readable, so "programs using" results will be empty. {data.detail}
-    </div>
+
+  const use = async (table: string) => {
+    setError(null);
+    try { await setPgmref(table); } catch (e) { setError((e as Error).message); }
+  };
+
+  if (data.pgmref_available && !changing) {
+    return (
+      <div className="status-line">
+        <span className="live-dot" /> Programs that use an object come from <b>{data.table}</b> · <AnimatedNumber value={data.reference_rows ?? 0} /> references · stamp {data.last_refreshed ?? "n/a"}
+        <button className="linklike" onClick={() => setChanging(true)}>change</button>
+      </div>
+    );
+  }
+
+  const rows = found.data?.rows ?? [];
+  return (
+    <Panel title={data.pgmref_available ? "Choose the program usage data" : "Turn on “which programs use this?”"} className="setup" delay={0}
+      hint="Everything on this page already works without it: fields, logical files, views, indexes, triggers, foreign keys and SQL routines. The list of programs needs one extra source.">
+      <div className="explain">
+        <p>
+          IBM i keeps the list of files each program uses inside the program itself. The only way to get that list out is the
+          <code>DSPPGMREF</code> command, which writes it to a table. This app is read-only, so it cannot run commands. It reads that table instead.
+          Someone runs the command once for the libraries that matter (and nightly if you want it fresh), and then <b>every user can use the same table</b>.
+        </p>
+      </div>
+      <h4 className="mini">Tables of this kind that you can read</h4>
+      {found.loading ? <Loading text="Looking for program reference tables" rows={2} /> : rows.length === 0 ? (
+        <p className="muted">None found. Ask an administrator to create one (below), or create one in your own library.</p>
+      ) : (
+        <div className="sources">
+          {rows.slice(0, 12).map((r) => (
+            <button key={r.table} className={`source ${r.selected ? "on" : ""}`} onClick={() => use(r.table)}>
+              <b>{r.table}</b>
+              <small>{r.yours ? "yours" : r.selected ? "in use" : "readable"}</small>
+            </button>
+          ))}
+          {rows.length > 12 && <span className="muted small">and {rows.length - 12} more. Type a name below to use any of them.</span>}
+        </div>
+      )}
+      <form className="row tight" onSubmit={(e) => { e.preventDefault(); const t = String(new FormData(e.currentTarget).get("table") ?? "").trim(); if (t) use(t); }}>
+        <input name="table" placeholder="or type LIBRARY.TABLE" />
+        <button>Use it</button>
+        {data.pgmref_available && <button type="button" className="ghost" onClick={() => setChanging(false)}>Cancel</button>}
+      </form>
+      {error && <div className="error">{error}</div>}
+      <button className="linklike" onClick={() => setHelp(!help)}>{help ? "Hide" : "Show"} how to create one</button>
+      {help && (
+        <div className="fade-in">
+          <p className="muted small">Run this once on the IBM i (5250 or SSH), replacing YOURLIB, then pick the table above. Add one line per library, using <code>*ADD</code> instead of <code>*REPLACE</code> after the first.</p>
+          <pre className="code">{SCAN_COMMAND}</pre>
+        </div>
+      )}
+    </Panel>
   );
 }
 
 const openProgram = (open: ReturnType<typeof useDetail>["open"]) => (r: Row) => open("prog", String(r.program_library), String(r.program));
 
 function Warnings({ list }: { list: string[] }) {
-  return <>{list.map((w, i) => <div key={i} className="error small">{w}</div>)}</>;
+  // Program usage being unavailable is expected until a program reference table is chosen, so it is a note, not an error.
+  return <>{list.map((w, i) => <div key={i} className={w.startsWith("Program usage") ? "note" : "error small"}>{w}</div>)}</>;
 }
 
 interface FileDetail {
@@ -190,7 +249,7 @@ export function ObjectMode({ q, type }: { q: { name: string; library: string }; 
 }
 
 export function ProgramMode({ q }: { q: { name: string; library: string } }) {
-  const { data, error, loading } = usePoll<{ rows: Row[] }>("/impact/programs/references", q, 0);
+  const { data, error, loading } = usePoll<{ rows: Row[]; warnings?: string[] }>("/impact/programs/references", q, 0);
   const { open } = useDetail();
   if (loading) return <Loading text="Searching" />;
   const rows = data?.rows ?? [];
@@ -205,6 +264,7 @@ export function ProgramMode({ q }: { q: { name: string; library: string } }) {
         <ImpactGraph center={q.name.toUpperCase()} sub="program" groups={types.map((t) => ({ key: t, label: t, items: byType(t) }))}
           onPick={(t, label) => { const [lib, nm] = splitLabel(label); openObject(t, lib, nm); }} />
       </Panel>
+      <Warnings list={data?.warnings ?? []} />
       <Panel title="Objects used by the program" delay={1}><DataTable rows={rows} columns={NO_ACCESS} accent="referenced_object" exportName="program-references" onRowClick={(r) => openObject(String(r.object_type), String(r.referenced_library), String(r.referenced_object))} /></Panel>
     </>
   );

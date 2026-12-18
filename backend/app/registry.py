@@ -25,11 +25,11 @@ class DbRegistry:
 
     def _settings_for(self, sess: Session) -> Settings:
         if sess.mode == "demo":
-            return self.base.model_copy(update={"mock_mode": True})
+            return self.base.model_copy(update={"mock_mode": True, "pgmref_table": "DEMO.PGMREF"})
         return self.base.model_copy(update={
             "mock_mode": False, "db_backend": "mapepire", "ibmi_host": sess.host,
             "ibmi_user": sess.user, "ibmi_password": sess.password,
-            "pgmref_table": sess.pgmref or self.base.pgmref_table,
+            "pgmref_table": sess.pgmref,
         })
 
     @staticmethod

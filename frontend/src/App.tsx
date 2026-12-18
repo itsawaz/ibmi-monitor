@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 import Impact from "./pages/Impact";
+import Analysis, { ANALYSIS_PREFETCH } from "./pages/Analysis";
 import FluidBackground from "./components/FluidBackground";
 import DetailHost from "./details/DetailHost";
 import { AnimatedNumber, Segments } from "./components/viz";
@@ -83,6 +84,7 @@ function Shell() {
         </header>
         <nav className="mainnav">
           <NavLink to="/dashboard">System dashboard</NavLink>
+          <NavLink to="/analysis" onMouseEnter={ANALYSIS_PREFETCH}>Deep analysis</NavLink>
           <NavLink to="/impact">Impact analysis</NavLink>
         </nav>
         <DetailHost />
@@ -90,6 +92,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/analysis" element={<Analysis />} />
             <Route path="/impact" element={<Impact />} />
           </Routes>
         </main>

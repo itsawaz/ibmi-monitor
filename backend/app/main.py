@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .db import ReadOnlyViolation, set_db_provider
 from .registry import DbRegistry
-from .routers import ai, dashboard, impact, jobs, ops, session
+from .routers import ai, analysis, dashboard, impact, jobs, ops, session
 from .warmup import Warmer
 
 settings = get_settings()
@@ -58,4 +58,5 @@ app.include_router(dashboard.router)
 app.include_router(impact.router)
 app.include_router(jobs.router)
 app.include_router(ops.router)
+app.include_router(analysis.router)
 app.include_router(ai.router)

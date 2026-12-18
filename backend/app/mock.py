@@ -151,6 +151,7 @@ _JOB = {
     "ccsid": 37, "language_id": "ENU", "pool_name": "*BASE", "client_ip_address": None,
 }
 _DATA.update({
+    "pgmref_sources": [{"library": "DEMO", "table_name": "PGMREF", "table_text": "Output file for DSPPGMREF"}],
     "job_info": [_JOB],
     "job_info_other": [],
     "job_log": [
@@ -236,6 +237,73 @@ _DATA.update({
     "f_events": [{"message_id": "CPF5140", "occurrences": 14, "last_seen": "2026-12-17 05:12:44", "severity": 40,
                   "sample_text": "Record 1182 in use by job 121440/JSMITH/QPADEV0007."}],
     "f_asp": [{"system_asp_used": 71.3}],
+})
+
+
+# ---- deep analysis (sample data for the demo)
+def _gen_jobs():
+    return [
+        {"subsystem": "QINTER", "job_type": "INT", "jobs": 112, "temp_mb": 1840, "cpu_ms": 612000, "threads": 120},
+        {"subsystem": "QBATCH", "job_type": "BCH", "jobs": 9, "temp_mb": 3120, "cpu_ms": 2410000, "threads": 14},
+        {"subsystem": "QUSRWRK", "job_type": "PJ", "jobs": 940, "temp_mb": 9800, "cpu_ms": 8920000, "threads": 1100},
+        {"subsystem": "QSYSWRK", "job_type": "BCH", "jobs": 64, "temp_mb": 700, "cpu_ms": 310000, "threads": 90},
+    ]
+
+
+_JOBCOLS = {"authorization_name": "BATCH1", "subsystem": "QBATCH", "job_type": "BCH", "function": "PGM-INV500R", "job_status": "RUN",
+            "cpu_time": 45410, "temporary_storage": 812, "total_disk_io_count": 18320411, "thread_count": 1}
+_DATA.update({
+    "an_sub": _gen_jobs(),
+    "an_user": [
+        {"authorization_name": "BATCH1", "jobs": 6, "cpu_ms": 2400000, "temp_mb": 3100, "disk_io": 52000000},
+        {"authorization_name": "APPSRV", "jobs": 640, "cpu_ms": 8400000, "temp_mb": 9100, "disk_io": 31000000},
+        {"authorization_name": "JSMITH", "jobs": 3, "cpu_ms": 41000, "temp_mb": 60, "disk_io": 120000},
+    ],
+    "an_ip": [{"client_ip_address": "10.0.4.21", "jobs": 380, "users": 1, "cpu_ms": 5200000}, {"client_ip_address": "10.0.4.52", "jobs": 210, "users": 3, "cpu_ms": 2100000}],
+    "an_long": [{**_JOBCOLS, "job_name": "121977/BATCH1/INVRECALC", "job_active_time": "2026-12-17 01:00:05", "active_minutes": 480}],
+    "an_lockwait": [{**_JOBCOLS, "job_name": "121977/BATCH1/INVRECALC", "database_lock_waits": 14, "database_lock_wait_time": 2210}],
+    "an_io": [{**_JOBCOLS, "job_name": "121977/BATCH1/INVRECALC"}],
+    "an_temp": [{**_JOBCOLS, "job_name": "121977/BATCH1/INVRECALC"}, {**_JOBCOLS, "job_name": "122001/APPSRV/QZDASOINIT", "temporary_storage": 640}],
+    "an_waiting": [{**_JOBCOLS, "job_name": "123456/QPGMR/NIGHTLY", "job_status": "MSGW", "authorization_name": "QPGMR"}],
+    "an_status": [{"system_asp_used": 71.3, "current_temporary_storage": 5120, "maximum_temporary_storage_used": 9800, "main_storage_size": 268435456}],
+    "an_asp": [{"asp_number": 1, "total_capacity": 3814697, "total_capacity_available": 1095000, "storage_threshold_percentage": 90}],
+    "an_disks": [{"asp_number": 1, "unit_number": i, "disk_type": "SSD", "unit_storage_capacity": 240000, "unit_space_available": 70000 - i * 4000, "percent_used": 60 + i * 5,
+                  "elapsed_percent_busy": 5 + i * 3, "hardware_status": "OPERATIONAL", "protection_status": "ACTIVE", "ssd_life_remaining": 92 - i * 8} for i in range(1, 7)],
+    "an_pools": [{"system_pool_id": 2, "pool_name": "*BASE", "current_size": 98304, "defined_size": 0, "current_threads": 412, "current_ineligible_threads": 0,
+                  "maximum_active_threads": 600, "elapsed_total_faults": 120, "elapsed_database_faults": 40, "elapsed_non_database_faults": 80, "elapsed_time": 60, "subsystem_name": None}],
+    "an_tables": [{"table_schema": "PRODDTA", "table_name": "INVMAST", "number_rows": 4200000, "number_deleted_rows": 1900000, "data_size": 2100000000, "last_used_timestamp": "2026-12-17 00:00:00", "last_change_timestamp": "2026-12-17 05:12:00"},
+                  {"table_schema": "PRODDTA", "table_name": "CUSTMAST", "number_rows": 250000, "number_deleted_rows": 800, "data_size": 90000000, "last_used_timestamp": "2026-12-17 00:00:00", "last_change_timestamp": "2026-12-16 18:00:00"}],
+    "an_ixadv": [{"table_schema": "PRODDTA", "table_name": "ORDHDR", "key_columns_advised": "CUSTNO, ORDDATE", "index_type": "RADIX", "times_advised": 412, "last_advised": "2026-12-16 21:00:00",
+                  "estimated_creation_time": 12, "most_expensive_query": 18, "average_query_estimate": 4, "table_size": 640000000}],
+    "an_unused_ix": [{"index_schema": "PRODDTA", "index_name": "ORDHDR_OLD", "table_schema": "PRODDTA", "table_name": "ORDHDR", "last_query_use": None, "query_use_count": 0, "index_size": 52000000}],
+    "an_reorg": [{"table_schema": "PRODDTA", "table_name": "INVMAST", "number_rows": 4200000, "number_deleted_rows": 1900000, "data_size": 2100000000, "last_change_timestamp": "2026-12-17 05:12:00"}],
+    "an_journals": [{"journal_name": "AUDJRN", "journal_library": "PRODLIB", "journal_type": "*LOCAL", "journal_state": "*ACTIVE", "attached_journal_receiver_name": "AUD0412",
+                     "number_journal_receivers": 131, "total_size_journal_receivers": 84000000000, "delete_receiver_option": "NO"}],
+    "an_sysvals": [{"system_value_name": n, "current_numeric_value": None, "current_character_value": v, "text_description": d, "shipped_default_value": None} for n, v, d in [
+        ("QSECURITY", "40", "Security level"), ("QPWDLVL", "0", "Password level"), ("QMAXSIGN", "000010", "Maximum sign-on attempts"), ("QMAXSGNACN", "1", "Action when attempts reached"),
+        ("QAUDCTL", "*NONE", "Auditing control"), ("QAUDLVL", "*NONE", "Auditing level"), ("QINACTITV", "*NONE", "Inactive job time-out"), ("QALWOBJRST", "*ALL", "Allow object restore"),
+        ("QPWDMINLEN", "000006", "Minimum password length"), ("QPWDEXPITV", "*NOMAX", "Password expiration interval"), ("QLMTSECOFR", "0", "Limit security officer")]],
+    "an_users": [{"authorization_name": "QSECOFR", "status": "*ENABLED", "user_class_name": "*SECOFR", "special_authorities": "*ALLOBJ *SECADM *JOBCTL", "group_profile_name": None,
+                  "previous_signon": "2026-12-10 08:00:00", "sign_on_attempts_not_valid": 0, "days_until_password_expires": 40, "no_password_indicator": "NO"},
+                 {"authorization_name": "OLDDEV", "status": "*ENABLED", "user_class_name": "*PGMR", "special_authorities": "*ALLOBJ", "group_profile_name": "DEVGRP",
+                  "previous_signon": "2025-03-02 10:00:00", "sign_on_attempts_not_valid": 3, "days_until_password_expires": -20, "no_password_indicator": "NO"}],
+    "an_now": [{"now": "2026-12-17 09:00:00"}],
+    "an_listen": [{"local_port": p, "local_port_name": n, "local_address": "0.0.0.0", "protocol": "TCP", "bind_user": "QTCP", "number_of_associated_jobs": 1}
+                  for p, n in [(21, "ftp-control"), (22, "ssh"), (23, "telnet"), (8470, "as-central"), (8471, "as-database"), (992, "telnet-ssl")]],
+    "an_states": [{"tcp_state": "ESTABLISHED", "connections": 530}, {"tcp_state": "LISTEN", "connections": 88}, {"tcp_state": "TIME_WAIT", "connections": 12}],
+    "an_remote": [{"remote_address": "10.0.4.21", "connections": 250, "bytes_out": 91000000, "bytes_in": 22000000}, {"remote_address": "10.0.4.52", "connections": 90, "bytes_out": 8000000, "bytes_in": 5000000}],
+    "an_ports": [{"local_port": 8471, "local_port_name": "as-database", "connections": 410, "remote_hosts": 6}],
+    "an_sched": _DATA["schedule"],
+    "an_jq": [{"job_queue_name": "NIGHTQ", "job_queue_library": "PRODLIB", "job_queue_status": "HELD", "number_of_jobs": 12, "held_jobs": 12, "released_jobs": 0, "subsystem_name": None, "maximum_active_jobs": 3}],
+    "an_queued": [{"job_name": "123900/BATCH1/ARBILL", "job_user": "BATCH1", "job_queue_name": "NIGHTQ", "job_queue_library": "PRODLIB", "job_queue_priority": 5, "job_entered_system_time": "2026-12-14 00:30:00"}],
+    "an_sbs": _DATA["subsystems"],
+    "an_outq": _DATA["outq_list"],
+    "an_hourly": [{"hour_of_day": h, "messages": 800 + h * 40, "severe": 12 + (h % 3) * 20} for h in (6, 7, 8, 9)],
+    "an_msgids": [{"message_id": "CPF5140", "occurrences": 91, "severity": 40, "last_seen": "2026-12-17 08:55:00", "sample_text": "Session stopped by a request from device ARKADY3."},
+                  {"message_id": "CPA7090", "occurrences": 40, "severity": 99, "last_seen": "2026-12-17 08:50:00", "sample_text": "Entry not journaled to journal JRNPF#1 in SRD4001. (C R)"}],
+    "an_msgusers": [{"from_user": "QSYS", "severe_messages": 140, "distinct_ids": 3}],
+    "an_env": [{"os_name": "IBM i", "os_version": "7", "os_release": "5", "host_name": "DEMO.EXAMPLE.COM", "total_cpus": "8", "configured_cpus": "8", "configured_memory": "262144", "total_memory": "262144"}],
+    "an_status2": _DATA["system_status"],
 })
 
 

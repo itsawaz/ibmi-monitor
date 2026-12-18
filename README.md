@@ -25,6 +25,44 @@ cd ../frontend
 npm install && npm run dev      # http://localhost:5173
 ```
 
+## Deep analysis
+
+The **Deep analysis** page checks the whole system against fixed rules and shows the evidence. Each area has KPIs, checks
+with a plain "what to do", detail tables you can click into, and its own AI explanation.
+
+| Area | What it looks at |
+|---|---|
+| Workload | Jobs waiting on a message or lock, batch jobs running for hours, temp storage and disk I/O hogs, CPU by user, client addresses |
+| Storage | ASP and disk units (imbalance, busy, SSD wear), memory pools, largest tables and deleted rows |
+| Database | Index advice from the system's advisor, indexes no query uses, tables to reorganize, journals piling up receivers |
+| Security | Security system values against hardening guidance, user profiles (`*ALLOBJ`, expired, failed sign-ons) when visible |
+| Network | Listening services (unencrypted ones flagged), connections by state, remote address and port |
+| Reliability | Schedule (held, failed, next 24 h), job queues without a subsystem, queue age, subsystem limits, spooled output |
+| Messages | History log trends, noisiest error ids and senders (short window, because the log is slow to scan) |
+
+**AI health report.** One click gathers every area and has Gemini write a report: executive summary, scorecard, ranked
+actions with evidence, findings by area, what to watch, and what it could not assess because of missing authority.
+Download it as Markdown or print it to PDF.
+
+## Which programs use this file?
+
+The IBM i has no SQL view of program references. The only source IBM documents is the `DSPPGMREF` command, which writes a
+table. This app is read-only and cannot run commands, so it reads that table. Everything else in impact analysis
+(fields, logicals, views, indexes, triggers, foreign keys, routines) works without it. On the Impact page the app lists
+program reference tables you can read, and you choose one. Create one once with
+`DSPPGMREF PGM(YOURLIB/*ALL) OBJTYPE(*ALL) OUTPUT(*OUTFILE) OUTFILE(YOURLIB/PGMREF) OUTMBR(*FIRST *REPLACE)`.
+
+## Testing against a real system
+
+`backend/scripts/live_check.py` signs in and calls every endpoint, including the AI ones with `--ai`:
+
+```bash
+cd backend
+IBMI_CHECK_USER=MYUSER IBMI_CHECK_PASS='secret' python scripts/live_check.py --ai
+```
+
+Credentials come from the environment and are never stored. `scripts/probe.py` runs ad-hoc read-only queries.
+
 ## Sign in
 
 The first screen asks for your own IBM i user name and password (and, optionally, a free Gemini API key). Nothing about

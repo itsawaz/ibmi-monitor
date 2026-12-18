@@ -236,10 +236,10 @@ def findings(db: Db = Depends(get_db), s: Settings = Depends(get_session_setting
                       "", {"kind": "jobq", "args": [r["job_queue_name"], r["job_queue_library"]]}))
     for r in opt(db, "f_sbs",
                  "SELECT SUBSYSTEM_DESCRIPTION, SUBSYSTEM_DESCRIPTION_LIBRARY, STATUS, CURRENT_ACTIVE_JOBS, MAXIMUM_ACTIVE_JOBS "
-                 "FROM QSYS2.SUBSYSTEM_INFO WHERE STATUS <> 'ACTIVE' OR (MAXIMUM_ACTIVE_JOBS IS NOT NULL AND CURRENT_ACTIVE_JOBS >= MAXIMUM_ACTIVE_JOBS)",
+                 "FROM QSYS2.SUBSYSTEM_INFO WHERE (STATUS NOT IN ('ACTIVE', 'INACTIVE')) OR (MAXIMUM_ACTIVE_JOBS IS NOT NULL AND CURRENT_ACTIVE_JOBS >= MAXIMUM_ACTIVE_JOBS)",
                  [], w, 30):
         full = r.get("maximum_active_jobs") is not None and r["current_active_jobs"] >= r["maximum_active_jobs"]
-        out.append(_f("warning" if full else "info", "Subsystems",
+        out.append(_f("warning", "Subsystems",
                       f"Subsystem {r['subsystem_description']} is {'at its job limit' if full else r['status']}",
                       f"{r['current_active_jobs']} active of {r.get('maximum_active_jobs') or 'no limit'}",
                       {"kind": "sbs", "args": [r["subsystem_description"], r["subsystem_description_library"]]}))

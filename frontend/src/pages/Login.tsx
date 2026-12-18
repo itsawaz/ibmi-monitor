@@ -74,8 +74,8 @@ export default function Login() {
         {more && (
           <label className="fade-in">
             <span>Program reference table <em>optional</em></span>
-            <input value={table} onChange={(e) => setTable(e.target.value)} placeholder={user ? `${user.toUpperCase()}1.PGMREF` : "LIBRARY.PGMREF"} />
-            <small>The DSPPGMREF output file used for "where used". Leave empty to use your user name followed by 1.</small>
+            <input value={table} onChange={(e) => setTable(e.target.value)} placeholder="LIBRARY.PGMREF" />
+            <small>The DSPPGMREF output file used for "where used". Leave it empty: the Impact page finds readable ones for you.</small>
           </label>
         )}
 

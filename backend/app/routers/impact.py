@@ -62,10 +62,20 @@ def _pgmref_sql(tbl: str, where: str) -> str:
     )
 
 
+NO_DATA = "Program usage is not available yet: no program reference data is selected."
+
+
+def _unreadable(s: Settings) -> str:
+    return f"Program usage is not available: the table {s.pgmref_table} cannot be read."
+
+
 def programs_referencing(db: Db, s: Settings, pairs: list[tuple[str, str]], warnings: list,
                          object_type: str = "", limit: int | None = None) -> list[dict]:
     """Programs that reference any of the (library, object) pairs."""
     if not pairs:
+        return []
+    if not s.pgmref_table:
+        warnings.append(NO_DATA)
         return []
     pairs = pairs[:MAX_PAIRS]
     cond = " OR ".join(["(RTRIM(WHFNAM) LIKE ? ESCAPE '\\' AND RTRIM(WHLNAM) LIKE ? ESCAPE '\\')"] * len(pairs))
@@ -76,17 +86,46 @@ def programs_referencing(db: Db, s: Settings, pairs: list[tuple[str, str]], warn
     if object_type:
         where += " AND WHOTYP = ?"
         params.append(object_type.upper() if object_type.startswith("*") else "*" + object_type.upper())
-    return _decorate(_opt(db, "programs_using", _pgmref_sql(s.pgmref_table, where), params, warnings, limit))
+    try:
+        return _decorate(db.query("programs_using", _pgmref_sql(s.pgmref_table, where), params, limit=limit))
+    except QueryError:
+        warnings.append(_unreadable(s))
+        return []
 
 
 @router.get("/status")
 def status(db: Db = Depends(get_db), s: Settings = Depends(get_session_settings)):
+    """Is program usage data available? Impact analysis of everything else works without it."""
+    if not s.pgmref_table:
+        return {"pgmref_available": False, "table": "", "reason": "none"}
     sql = f"SELECT MAX(WHDTTM) AS LAST_REFRESHED, COUNT(*) AS REFERENCE_ROWS FROM {s.pgmref_table}"
     try:
         rows = db.query("pgmref_status", sql, [], ttl=300)
         return {"pgmref_available": True, **(rows[0] if rows else {}), "table": s.pgmref_table}
-    except QueryError as exc:
-        return {"pgmref_available": False, "table": s.pgmref_table, "detail": str(exc)}
+    except QueryError:
+        return {"pgmref_available": False, "table": s.pgmref_table, "reason": "unreadable"}
+
+
+@router.get("/sources")
+def sources(db: Db = Depends(get_db), s: Settings = Depends(get_session_settings)):
+    """Find DSPPGMREF output tables this user can read, by their columns, so nobody has to know where one lives."""
+    sql = (
+        "SELECT C.SYSTEM_TABLE_SCHEMA AS LIBRARY, C.SYSTEM_TABLE_NAME AS TABLE_NAME, MAX(T.TABLE_TEXT) AS TABLE_TEXT "
+        "FROM QSYS2.SYSCOLUMNS C JOIN QSYS2.SYSTABLES T ON T.SYSTEM_TABLE_SCHEMA = C.SYSTEM_TABLE_SCHEMA "
+        "AND T.SYSTEM_TABLE_NAME = C.SYSTEM_TABLE_NAME "
+        "WHERE C.SYSTEM_COLUMN_NAME IN ('WHLIB','WHPNAM','WHFNAM','WHLNAM','WHFUSG','WHOTYP') "
+        "AND C.SYSTEM_TABLE_SCHEMA <> 'QSYS' AND T.TABLE_TYPE = 'P' "
+        "GROUP BY C.SYSTEM_TABLE_SCHEMA, C.SYSTEM_TABLE_NAME HAVING COUNT(*) = 6 "
+        "ORDER BY CASE WHEN UPPER(RTRIM(C.SYSTEM_TABLE_SCHEMA)) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, C.SYSTEM_TABLE_SCHEMA, C.SYSTEM_TABLE_NAME"
+    )
+    me = (s.ibmi_user or "").upper()
+    rows = _q(db, "pgmref_sources", sql, [like(me) + "%" if me else "%"], limit=300, ttl=300)
+    for r in rows:
+        r["table"] = f"{r['library']}.{r['table_name']}"
+        r["yours"] = bool(me) and str(r["library"]).startswith(me)
+        r["selected"] = r["table"] == s.pgmref_table
+    rows.sort(key=lambda r: (not r["selected"], not r["yours"], r["table"]))
+    return {"rows": rows, "selected": s.pgmref_table}
 
 
 # --------------------------------------------------------------------------- files
@@ -266,5 +305,10 @@ def program_references(
     if library:
         where += " AND RTRIM(WHLIB) LIKE ? ESCAPE '\\'"
         params.append(like(library))
-    rows = _q(db, "program_refs", _pgmref_sql(s.pgmref_table, where), params, limit=s.max_rows)
-    return {"rows": _decorate(rows)}
+    if not s.pgmref_table:
+        return {"rows": [], "warnings": [NO_DATA]}
+    try:
+        rows = db.query("program_refs", _pgmref_sql(s.pgmref_table, where), params, limit=s.max_rows)
+    except QueryError:
+        return {"rows": [], "warnings": [_unreadable(s)]}
+    return {"rows": _decorate(rows), "warnings": []}

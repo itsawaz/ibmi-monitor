@@ -38,6 +38,9 @@ Rules
 - Suggest read-only checks first (WRKJOB, DSPJOBLOG, WRKOBJLCK, WRKACTJOB, DSPMSG, WRKJOBSCDE, DSPLOG).
   Anything that changes state (reply to a message, hold, end, change a queue or schedule) must be labelled
   "only if you decide to" with the risk. This tool never changes anything itself.
+- Checks marked "info" are context, not problems, unless their text says otherwise. Do not list them as risks.
+- Explain a message id only when the data gives its meaning or its sample text shows it. Otherwise say the meaning is not confirmed
+  and quote the sample text. Never guess what an id means.
 - Be concise. Use Markdown: short headings, bullet lists, `code` for names and commands. No filler.
 
 IBM i job statuses: RUN running; MSGW waiting for a message reply (needs an operator or a fix); LCKW waiting for an
@@ -60,6 +63,30 @@ TASKS = {
         "Explain what this job is doing and why it may be stuck, slow or failing.\n"
         "Use its status, the job log (newest first), locks, call stack and SQL. Give ranked hypotheses with evidence,\n"
         "then concrete next steps. If the job log is missing or not authorised, say so and work from the rest."),
+    "module": (
+        "Explain this one area of the system for an administrator.\n"
+        "Start with a one-line verdict. Then what looks fine, what needs action (ranked, with the evidence and a read-only check or a "
+        "'only if you decide to' change), and what the data cannot tell. Under 300 words."),
+    "report": (
+        "Write a complete IBM i health and risk report for the people who run this system. Use exactly these sections.\n\n"
+        "# IBM i health report\n"
+        "One line with the system, who signed in and when it was generated.\n\n"
+        "## 1. Executive summary\n"
+        "Overall status (Healthy, Needs attention or Critical) and the reason in one sentence. Then 4 to 6 bullets with the most important facts, each with a number. "
+        "End with the single most urgent action.\n\n"
+        "## 2. Scorecard\n"
+        "A table with the columns Area, Status, Evidence. One row per area in the scorecard (use OK, Watch or Action for the status).\n\n"
+        "## 3. Priority actions\n"
+        "A table with the columns #, Action, Why (evidence), Risk if ignored, Effort (S, M or L). Rank by risk first, then by how cheap the fix is. At most 10 rows. "
+        "Mark anything that changes the system with 'only if you decide to'.\n\n"
+        "## 4. Findings by area\n"
+        "One subsection per area that has anything to say (Workload, Storage and memory, Database, Security, Network, Reliability and scheduling, Messages). For each: what the data shows (numbers and names), why it matters, what to do. "
+        "Skip an area only if it is entirely healthy, and then say so in one line.\n\n"
+        "## 5. What to watch\n"
+        "Things that are not a problem now but could become one (growth, limits, patterns).\n\n"
+        "## 6. What this report could not assess\n"
+        "Every data gap: authority the profile lacks, windows that are short, areas not covered. Be specific.\n\n"
+        "Use only the data. Quote real names, ids and numbers. Do not repeat a finding across sections. Keep it under about 1,400 words."),
     "impact": (
         "Assess the impact of changing this object.\n"
         "Say what depends on it, the risk level (low, medium, high) and why, what must be tested, and a safe order of\n"
@@ -72,7 +99,7 @@ _calls_lock = threading.Lock()
 
 
 class Scope(BaseModel):
-    type: str = Field(pattern="^(system|job|file|field|object|program)$")
+    type: str = Field(pattern="^(system|job|file|field|object|program|report|module)$")
     job: str = Field("", max_length=40)
     name: str = Field("", max_length=128)
     library: str = Field("", max_length=128)
@@ -108,6 +135,10 @@ def build_brief(db: Db, scope: Scope) -> tuple[str, dict]:
     try:
         if t == "system":
             return "system", ctx.system_brief(db)
+        if t == "report":
+            return "report", ctx.report_brief(db, scope.library)
+        if t == "module":
+            return "module", ctx.module_brief(db, scope.name, scope.library)
         if t == "job":
             if not re.match(r"^\d{6}/[^/]{1,10}/[^/]{1,10}$", scope.job):
                 raise HTTPException(status_code=422, detail="Job must look like 123456/USER/JOBNAME")
@@ -217,7 +248,7 @@ def analyze(body: AskBody, request: Request, db: Db = Depends(get_db)):
     request_body = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.25, "maxOutputTokens": 3000},
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 8000 if task == "report" else 3000},
     }
     models = [m.strip() for m in settings.gemini_models.split(",") if m.strip()]
     model, resp = open_stream(key, models, request_body)

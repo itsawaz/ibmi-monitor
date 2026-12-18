@@ -97,7 +97,7 @@ def login(body: LoginBody, request: Request, response: Response):
         raise HTTPException(status_code=422, detail="IBM i user names are 1 to 10 letters, digits, # @ $ or _")
     user = body.user.strip().upper()
     try:
-        pgmref = validate_table(body.pgmref_table.strip()) if body.pgmref_table.strip() else f"{user}1.PGMREF"
+        pgmref = validate_table(body.pgmref_table.strip()) if body.pgmref_table.strip() else ""
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
@@ -140,6 +140,25 @@ def set_gemini_key(body: KeyBody, request: Request, response: Response):
     if not sess:
         raise HTTPException(status_code=401, detail="Sign in required")
     sess.gemini_key = _clean_key(body.gemini_key)
+    set_cookie(settings, request, response, sess)
+    return describe(settings, sess)
+
+
+class TableBody(BaseModel):
+    table: str = Field("", max_length=60)
+
+
+@router.post("/pgmref")
+def choose_pgmref(body: TableBody, request: Request, response: Response):
+    """Choose (or clear) the table with DSPPGMREF output used for "which programs use this"."""
+    settings, _ = _state(request)
+    sess = read_session(settings, request)
+    if not sess:
+        raise HTTPException(status_code=401, detail="Sign in required")
+    try:
+        sess.pgmref = validate_table(body.table.strip()) if body.table.strip() else ""
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     set_cookie(settings, request, response, sess)
     return describe(settings, sess)
 

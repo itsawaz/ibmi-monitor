@@ -17,7 +17,7 @@ function inline(text: string, onJob?: (job: string) => void): ReactNode[] {
 }
 
 /** A small Markdown subset: headings, bullet and numbered lists, code blocks, bold, italic, code. */
-export default function Markdown({ text, onJob }: { text: string; onJob?: (job: string) => void }) {
+export default function Markdown({ text, onJob, doc = false }: { text: string; onJob?: (job: string) => void; doc?: boolean }) {
   const lines = text.replace(/\r/g, "").split("\n");
   const out: ReactNode[] = [];
   let i = 0;
@@ -34,9 +34,25 @@ export default function Markdown({ text, onJob }: { text: string; onJob?: (job: 
     }
     const h = line.match(/^(#{1,4})\s+(.*)$/);
     if (h) {
-      const Tag = (`h${Math.min(h[1].length + 2, 5)}`) as "h3" | "h4" | "h5";
+      const Tag = (`h${Math.min(h[1].length + (doc ? 0 : 2), 5)}`) as "h1" | "h2" | "h3" | "h4" | "h5";
       out.push(<Tag key={key++}>{inline(h[2], onJob)}</Tag>);
       i++;
+      continue;
+    }
+    if (line.trim().startsWith("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+      const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const head = cells(line);
+      i += 2;
+      const body: string[][] = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) body.push(cells(lines[i++]));
+      out.push(
+        <div key={key++} className="mdtable-wrap">
+          <table className="mdtable">
+            <thead><tr>{head.map((c, n) => <th key={n}>{inline(c, onJob)}</th>)}</tr></thead>
+            <tbody>{body.map((r, n) => <tr key={n}>{r.map((c, m) => <td key={m}>{inline(c, onJob)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
       continue;
     }
     const li = line.match(/^(\s*)([-*•]|\d+[.)])\s+(.*)$/);
@@ -61,9 +77,10 @@ export default function Markdown({ text, onJob }: { text: string; onJob?: (job: 
       i++;
       continue;
     }
-    const para: string[] = [];
-    while (i < lines.length && lines[i].trim() !== "" && !/^(#{1,4}\s|```|\s*([-*•]|\d+[.)])\s)/.test(lines[i])) para.push(lines[i++]);
+    // Always take the current line, or a half-written table row (seen while streaming) would loop forever.
+    const para: string[] = [lines[i++]];
+    while (i < lines.length && lines[i].trim() !== "" && !/^(#{1,4}\s|```|\||\s*([-*•]|\d+[.)])\s)/.test(lines[i])) para.push(lines[i++]);
     out.push(<p key={key++}>{inline(para.join(" "), onJob)}</p>);
   }
-  return <div className="md">{out}</div>;
+  return <div className={`md ${doc ? "doc" : ""}`}>{out}</div>;
 }
